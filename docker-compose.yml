@@ -1,0 +1,43 @@
+services:
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fv
+      POSTGRES_PASSWORD: fv
+      POSTGRES_DB: filevault
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fv -d filevault"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://fv:fv@db:5432/filevault
+      SECRET_KEY: "замените-на-случайную-строку-в-продакшене"
+      FILES_ROOT: /srv/filevault
+    volumes:
+      - files_data:/srv/filevault
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - app
+
+volumes:
+  db_data:
+  files_data:
